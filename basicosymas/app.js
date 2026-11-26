@@ -250,13 +250,13 @@ function aplicarOrdenYRenderizar() {
 }
 
 // --- Escuchar cambios en el selector de orden ---
-const sortSelect = document.getElementById('sort-products');
-if (sortSelect) {
-    sortSelect.addEventListener('change', (e) => {
-        ordenActual = e.target.value;
-        aplicarOrdenYRenderizar();
-    });
-}
+// const sortSelect = document.getElementById('sort-products');
+// if (sortSelect) {
+//     sortSelect.addEventListener('change', (e) => {
+//         ordenActual = e.target.value;
+//         aplicarOrdenYRenderizar();
+//     });
+// }
 
 // --- Escuchar cambios en el buscador de productos ---
 const filterInput = document.getElementById('filter-products');
@@ -287,6 +287,9 @@ function renderProductos(productos) {
             ? prod.imagen_url
             : imagenDefault;
 
+        //Codigo para mostrar cantidades vendidas de un producto
+        //<h4>${prod.nombre} <span class="vendidos-badge" title="Unidades vendidas">${prod.vendidos} vendidos</span></h4>
+
         return `
             <div class="product-card">
                 <img 
@@ -296,7 +299,7 @@ function renderProductos(productos) {
                     onerror="this.src='${imagenDefault}'"
                 >
                 <div class="product-info">
-                    <h4>${prod.nombre} <span class="vendidos-badge" title="Unidades vendidas">${prod.vendidos} vendidos</span></h4>
+                    <h4>${prod.nombre}</h4>
                     <p>Costo: $${prod.costo} | Venta: $${prod.precio_venta}</p>
                     <p>Lugar: ${prod.lugar_compra || 'N/A'}</p>
                 </div>

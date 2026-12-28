@@ -7,10 +7,14 @@ const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ===== ESTADO =====
 let todosProductos = [];
+let ventas = [];
 let categoriaActual = "Todos";
 let textoBusqueda = "";
 let ordenActual = "alfabetico";
 let adminLogueado = false;
+
+// Carrito de venta
+let carrito = []; // [{ id, nombre, cantidad, precio_unitario, costo_unitario }]
 
 // ===== DOM =====
 const catalogGrid = document.getElementById("catalogGrid");
@@ -23,8 +27,6 @@ const btnAdmin = document.getElementById("btnAdmin");
 const adminPanel = document.getElementById("adminPanel");
 const btnNuevoProducto = document.getElementById("btnNuevoProducto");
 const btnLogout = document.getElementById("btnLogout");
-const btnVerBalance = document.getElementById("btnVerBalance");
-const balanceSection = document.getElementById("balanceSection");
 const crudBody = document.getElementById("crudBody");
 
 const loginModal = document.getElementById("loginModal");
@@ -45,6 +47,25 @@ const prodPrecio = document.getElementById("prodPrecio");
 const prodImagen = document.getElementById("prodImagen");
 const btnGuardarProducto = document.getElementById("btnGuardarProducto");
 const btnCancelarProducto = document.getElementById("btnCancelarProducto");
+
+// Tabs admin
+const tabs = document.querySelectorAll(".btn.tab");
+const tabInventario = document.getElementById("tabInventario");
+const tabVenta = document.getElementById("tabVenta");
+const tabBalance = document.getElementById("tabBalance");
+
+// Venta
+const ventaSearch = document.getElementById("ventaSearch");
+const ventaSuggestions = document.getElementById("ventaSuggestions");
+const ventaCarrito = document.getElementById("ventaCarrito");
+const ventaTotal = document.getElementById("ventaTotal");
+const ventaGanancia = document.getElementById("ventaGanancia");
+const btnConfirmarVenta = document.getElementById("btnConfirmarVenta");
+const ventaMsg = document.getElementById("ventaMsg");
+const ventasRecientes = document.getElementById("ventasRecientes");
+
+// Balance
+const balanceMonth = document.getElementById("balanceMonth");
 
 // ===== HELPERS =====
 const money = (n) =>
@@ -67,38 +88,41 @@ async function cargarProductos() {
 
   if (error) {
     console.error("Error cargando productos:", error);
-    // Si falla, muestra mensaje en pantalla en vez de productos falsos
     alert("Error cargando productos: " + error.message);
     todosProductos = [];
   } else {
     todosProductos = data || [];
-    console.log("Productos cargados:", todosProductos.length);
   }
 
   construirChips();
   renderCatalogo();
   renderCrud();
+}
+
+async function cargarVentas() {
+  const { data, error } = await supabaseClient
+    .from("ventas")
+    .select("*")
+    .order("fecha", { ascending: false });
+
+  if (error) {
+    console.error("Error cargando ventas:", error);
+    ventas = [];
+  } else {
+    ventas = data || [];
+  }
+  renderVentasRecientes();
   calcularBalance();
 }
 
 // ===== CATÁLOGO =====
 function getCategorias() {
-  // Categorías fijas que coinciden con tu Excel + las que existan en BD
   const base = [
-    "Accesorios/Juegos",
-    "Gorras",
-    "Talla 10",
-    "Talla 12",
-    "Talla 16",
-    "Talla 2",
-    "Talla 4",
-    "Talla 6",
-    "Talla 8",
-    "Talla SS",
+    "Accesorios/Juegos", "Gorras", "Talla 10", "Talla 12", "Talla 16",
+    "Talla 2", "Talla 4", "Talla 6", "Talla 8", "Talla SS",
   ];
   const deBD = [...new Set(todosProductos.map((p) => p.categoria))].filter(Boolean);
   const todas = [...new Set([...base, ...deBD])];
-  // Orden alfabético, dejando "Ver todos" aparte
   return ["Ver todos", ...todas.sort((a, b) => a.localeCompare(b))];
 }
 
@@ -121,39 +145,26 @@ function construirChips() {
 }
 
 function filtrarProductos() {
-  // El catálogo solo muestra productos disponibles (cantidad > 0)
   let list = todosProductos.filter((p) => p.cantidad > 0);
-
   if (categoriaActual !== "Todos") {
     list = list.filter((p) => p.categoria === categoriaActual);
   }
-
   if (textoBusqueda.trim()) {
     const q = textoBusqueda.toLowerCase();
     list = list.filter((p) => p.nombre.toLowerCase().includes(q));
   }
-
   switch (ordenActual) {
-    case "menor":
-      list.sort((a, b) => a.precio_unitario - b.precio_unitario);
-      break;
-    case "mayor":
-      list.sort((a, b) => b.precio_unitario - a.precio_unitario);
-      break;
-    case "nuevos":
-      list.sort((a, b) => (b.id || 0) - (a.id || 0));
-      break;
-    default:
-      list.sort((a, b) => a.nombre.localeCompare(b.nombre));
+    case "menor": list.sort((a, b) => a.precio_unitario - b.precio_unitario); break;
+    case "mayor": list.sort((a, b) => b.precio_unitario - a.precio_unitario); break;
+    case "nuevos": list.sort((a, b) => (b.id || 0) - (a.id || 0)); break;
+    default: list.sort((a, b) => a.nombre.localeCompare(b.nombre));
   }
-
   return list;
 }
 
 function renderCatalogo() {
   const list = filtrarProductos();
   catalogGrid.innerHTML = "";
-
   if (list.length === 0) {
     emptyMsg.classList.remove("hidden");
     return;
@@ -184,54 +195,36 @@ function renderCatalogo() {
     const add = document.createElement("button");
     add.className = "add-btn";
     add.textContent = "+";
-    add.title = "Consultar";
-    add.onclick = () => {
-      alert(`Producto: ${p.nombre}\nPrecio: $${money(p.precio_unitario)}\nCategoría: ${p.categoria}`);
-    };
+    add.onclick = () => alert(`Producto: ${p.nombre}\nPrecio: $${money(p.precio_unitario)}\nCategoría: ${p.categoria}`);
 
-    footer.appendChild(price);
-    footer.appendChild(add);
-    body.appendChild(title);
-    body.appendChild(footer);
-    card.appendChild(img);
-    card.appendChild(body);
+    footer.append(price, add);
+    body.append(title, footer);
+    card.append(img, body);
     catalogGrid.appendChild(card);
   });
 }
 
-// ===== CRUD ADMIN =====
+// ===== CRUD INVENTARIO =====
 function renderCrud() {
   if (!adminLogueado) return;
-
   crudBody.innerHTML = "";
   todosProductos
     .slice()
     .sort((a, b) => a.nombre.localeCompare(b.nombre))
     .forEach((p) => {
       const tr = document.createElement("tr");
-
       const tdImg = document.createElement("td");
       const img = document.createElement("img");
       setImage(img, p.imagen_url);
       tdImg.appendChild(img);
 
-      const tdNombre = document.createElement("td");
-      tdNombre.textContent = p.nombre;
-
-      const tdCat = document.createElement("td");
-      tdCat.textContent = p.categoria;
-
-      const tdCant = document.createElement("td");
-      tdCant.textContent = p.cantidad;
-
-      const tdCosto = document.createElement("td");
-      tdCosto.textContent = `$${money(p.costo_unitario)}`;
-
-      const tdPrecio = document.createElement("td");
-      tdPrecio.textContent = `$${money(p.precio_unitario)}`;
+      const tdNombre = document.createElement("td"); tdNombre.textContent = p.nombre;
+      const tdCat = document.createElement("td"); tdCat.textContent = p.categoria;
+      const tdCant = document.createElement("td"); tdCant.textContent = p.cantidad;
+      const tdCosto = document.createElement("td"); tdCosto.textContent = `$${money(p.costo_unitario)}`;
+      const tdPrecio = document.createElement("td"); tdPrecio.textContent = `$${money(p.precio_unitario)}`;
 
       const tdAcc = document.createElement("td");
-
       const btnEdit = document.createElement("button");
       btnEdit.textContent = "Editar";
       btnEdit.onclick = () => abrirModalProducto(p);
@@ -240,50 +233,10 @@ function renderCrud() {
       btnDel.textContent = "Eliminar";
       btnDel.onclick = () => eliminarProducto(p.id);
 
-      tdAcc.appendChild(btnEdit);
-      tdAcc.appendChild(btnDel);
-
+      tdAcc.append(btnEdit, btnDel);
       tr.append(tdImg, tdNombre, tdCat, tdCant, tdCosto, tdPrecio, tdAcc);
       crudBody.appendChild(tr);
     });
-}
-
-// ===== BALANCE =====
-function calcularBalance() {
-  if (!adminLogueado) return;
-
-  // Estimación: usando productos con cantidad > 0 como inventario disponible
-  // y productos con cantidad = 0 como "vendidos" para simular el balance.
-  // En una app real deberías usar una tabla de ventas.
-  const disponibles = todosProductos.filter((p) => p.cantidad > 0);
-  const vendidos = todosProductos.filter((p) => p.cantidad <= 0);
-
-  let ventas = 0;
-  let costo = 0;
-
-  vendidos.forEach((p) => {
-    ventas += Number(p.precio_unitario) || 0;
-    costo += Number(p.costo_unitario) || 0;
-  });
-
-  // Si no hay vendidos, usamos una muestra con los disponibles para no mostrar 0
-  if (vendidos.length === 0) {
-    disponibles.slice(0, 10).forEach((p) => {
-      ventas += Number(p.precio_unitario) || 0;
-      costo += Number(p.costo_unitario) || 0;
-    });
-  }
-
-  const ganancia = ventas - costo;
-  const balanceTotal = ventas; // ingresos - egresos (egresos 0 en el ejemplo)
-
-  document.getElementById("balIngresos").textContent = money(balanceTotal);
-  document.getElementById("balEgresos").textContent = "0";
-  document.getElementById("balTotal").textContent = money(balanceTotal);
-  document.getElementById("balVentas").textContent = money(ventas);
-  document.getElementById("balCosto").textContent = money(costo);
-  document.getElementById("balGanancia").textContent = money(ganancia);
-  document.getElementById("balEfectivo").textContent = money(balanceTotal);
 }
 
 // ===== MODAL PRODUCTO =====
@@ -319,38 +272,273 @@ async function guardarProducto() {
     precio_unitario: Number(prodPrecio.value) || 0,
     imagen_url: prodImagen.value.trim() || DEFAULT_IMAGE,
   };
-
-  if (!payload.nombre) {
-    alert("El nombre es obligatorio");
-    return;
-  }
+  if (!payload.nombre) { alert("El nombre es obligatorio"); return; }
 
   const id = prodId.value;
-
   const { error } = id
     ? await supabaseClient.from("productos").update(payload).eq("id", id)
     : await supabaseClient.from("productos").insert([payload]);
 
-  if (error) {
-    alert("Error guardando producto: " + error.message);
-    return;
-  }
-
+  if (error) { alert("Error guardando producto: " + error.message); return; }
   productModal.classList.add("hidden");
   await cargarProductos();
+  renderVentaCarrito();
 }
 
 async function eliminarProducto(id) {
   if (!confirm("¿Eliminar este producto?")) return;
   const { error } = await supabaseClient.from("productos").delete().eq("id", id);
-  if (error) {
-    alert("Error eliminando: " + error.message);
-    return;
-  }
+  if (error) { alert("Error eliminando: " + error.message); return; }
   await cargarProductos();
 }
 
-// ===== LOGIN ADMIN =====
+// ===== NUEVA VENTA =====
+ventaSearch.addEventListener("input", () => {
+  const q = ventaSearch.value.trim().toLowerCase();
+  ventaSuggestions.innerHTML = "";
+  if (!q) { ventaSuggestions.classList.add("hidden"); return; }
+
+  const matches = todosProductos
+    .filter((p) => p.cantidad > 0 && p.nombre.toLowerCase().includes(q))
+    .slice(0, 8);
+
+  if (matches.length === 0) {
+    const div = document.createElement("div");
+    div.className = "suggestion-item";
+    div.textContent = "Sin coincidencias";
+    ventaSuggestions.appendChild(div);
+  } else {
+    matches.forEach((p) => {
+      const div = document.createElement("div");
+      div.className = "suggestion-item";
+      div.innerHTML = `<span>${p.nombre} <small>(${p.categoria})</small></span>
+                       <span><strong>$${money(p.precio_unitario)}</strong> <small>Stock: ${p.cantidad}</small></span>`;
+      div.onclick = () => agregarAlCarrito(p);
+      ventaSuggestions.appendChild(div);
+    });
+  }
+  ventaSuggestions.classList.remove("hidden");
+});
+
+document.addEventListener("click", (e) => {
+  if (!ventaSuggestions.contains(e.target) && e.target !== ventaSearch) {
+    ventaSuggestions.classList.add("hidden");
+  }
+});
+
+function agregarAlCarrito(p) {
+  const existente = carrito.find((c) => c.id === p.id);
+  if (existente) {
+    if (existente.cantidad < p.cantidad) existente.cantidad++;
+    else alert("No hay más stock disponible de este producto");
+  } else {
+    carrito.push({
+      id: p.id,
+      nombre: p.nombre,
+      cantidad: 1,
+      precio_unitario: Number(p.precio_unitario) || 0,
+      costo_unitario: Number(p.costo_unitario) || 0,
+      stock: p.cantidad,
+    });
+  }
+  ventaSearch.value = "";
+  ventaSuggestions.classList.add("hidden");
+  renderVentaCarrito();
+}
+
+function renderVentaCarrito() {
+  ventaCarrito.innerHTML = "";
+  if (carrito.length === 0) {
+    ventaCarrito.innerHTML = `<p class="muted">Agrega productos usando el buscador.</p>`;
+  }
+
+  carrito.forEach((item, idx) => {
+    const row = document.createElement("div");
+    row.className = "carrito-item";
+
+    const nombre = document.createElement("span");
+    nombre.className = "nombre";
+    nombre.textContent = item.nombre;
+
+    const cant = document.createElement("input");
+    cant.type = "number";
+    cant.min = 1;
+    cant.max = item.stock;
+    cant.value = item.cantidad;
+    cant.onchange = () => {
+      const v = Math.max(1, Math.min(item.stock, Number(cant.value) || 1));
+      item.cantidad = v;
+      cant.value = v;
+      renderVentaCarrito();
+    };
+
+    const subtotal = document.createElement("strong");
+    subtotal.textContent = `$${money(item.cantidad * item.precio_unitario)}`;
+
+    const remove = document.createElement("button");
+    remove.className = "remove";
+    remove.textContent = "×";
+    remove.onclick = () => {
+      carrito.splice(idx, 1);
+      renderVentaCarrito();
+    };
+
+    row.append(nombre, cant, subtotal, remove);
+    ventaCarrito.appendChild(row);
+  });
+
+  const total = carrito.reduce((s, i) => s + i.cantidad * i.precio_unitario, 0);
+  const ganancia = carrito.reduce(
+    (s, i) => s + i.cantidad * (i.precio_unitario - i.costo_unitario), 0
+  );
+
+  ventaTotal.textContent = money(total);
+  ventaGanancia.textContent = money(ganancia);
+  btnConfirmarVenta.disabled = carrito.length === 0;
+}
+
+btnConfirmarVenta.onclick = async () => {
+  if (carrito.length === 0) return;
+  btnConfirmarVenta.disabled = true;
+  ventaMsg.textContent = "Procesando venta...";
+
+  // 1. Validar stock actualizado
+  for (const item of carrito) {
+    const prod = todosProductos.find((p) => p.id === item.id);
+    if (!prod || prod.cantidad < item.cantidad) {
+      ventaMsg.textContent = `Stock insuficiente para ${item.nombre}`;
+      btnConfirmarVenta.disabled = false;
+      return;
+    }
+  }
+
+  // 2. Armar payload
+  const productosVendidos = carrito.map((i) => ({
+    id: i.id,
+    nombre: i.nombre,
+    cantidad: i.cantidad,
+    precio_unitario: i.precio_unitario,
+    costo_unitario: i.costo_unitario,
+    subtotal: i.cantidad * i.precio_unitario,
+  }));
+
+  const monto_total = productosVendidos.reduce((s, i) => s + i.subtotal, 0);
+  const ganancia = carrito.reduce(
+    (s, i) => s + i.cantidad * (i.precio_unitario - i.costo_unitario), 0
+  );
+
+  // 3. Insertar venta
+  const { error: errorVenta } = await supabaseClient.from("ventas").insert([{
+    productos: productosVendidos,
+    monto_total,
+    ganancia,
+  }]);
+
+  if (errorVenta) {
+    ventaMsg.textContent = "Error registrando venta: " + errorVenta.message;
+    btnConfirmarVenta.disabled = false;
+    return;
+  }
+
+  // 4. Descontar inventario
+  for (const item of carrito) {
+    const prod = todosProductos.find((p) => p.id === item.id);
+    const nuevaCant = prod.cantidad - item.cantidad;
+    const { error: errorStock } = await supabaseClient
+      .from("productos")
+      .update({ cantidad: nuevaCant })
+      .eq("id", item.id);
+    if (errorStock) {
+      console.error("Error actualizando stock:", errorStock);
+    }
+  }
+
+  // 5. Limpiar y refrescar
+  carrito = [];
+  ventaMsg.textContent = "✅ Venta registrada correctamente";
+  renderVentaCarrito();
+  await cargarProductos();
+  await cargarVentas();
+  setTimeout(() => (ventaMsg.textContent = ""), 3000);
+};
+
+function renderVentasRecientes() {
+  ventasRecientes.innerHTML = "";
+  if (ventas.length === 0) {
+    ventasRecientes.innerHTML = `<p class="muted">Aún no hay ventas registradas.</p>`;
+    return;
+  }
+  ventas.slice(0, 8).forEach((v) => {
+    const div = document.createElement("div");
+    div.className = "venta-row";
+    const fecha = new Date(v.fecha).toLocaleString("es-CO");
+    const nombres = (v.productos || []).map((p) => `${p.nombre} x${p.cantidad}`).join(", ");
+    div.innerHTML = `<div><strong>$${money(v.monto_total)}</strong> · ${fecha}</div>
+                     <div class="muted">${nombres}</div>`;
+    ventasRecientes.appendChild(div);
+  });
+}
+
+// ===== BALANCE MENSUAL =====
+function inicializarMesActual() {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  balanceMonth.value = `${yyyy}-${mm}`;
+}
+
+function calcularBalance() {
+  if (!adminLogueado) return;
+
+  const mesSeleccionado = balanceMonth.value || "";
+  const filtradas = ventas.filter((v) => {
+    const f = new Date(v.fecha);
+    const key = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}`;
+    return key === mesSeleccionado;
+  });
+
+  let ventasTotal = 0;
+  let costoTotal = 0;
+
+  filtradas.forEach((v) => {
+    ventasTotal += Number(v.monto_total) || 0;
+    // Costo = monto_total - ganancia
+    const gananciaVenta = Number(v.ganancia) || 0;
+    costoTotal += (Number(v.monto_total) || 0) - gananciaVenta;
+  });
+
+  const ganancia = ventasTotal - costoTotal;
+  const balanceTotal = ventasTotal; // egresos = 0 en el diseño actual
+
+  document.getElementById("balIngresos").textContent = money(balanceTotal);
+  document.getElementById("balEgresos").textContent = "0";
+  document.getElementById("balTotal").textContent = money(balanceTotal);
+  document.getElementById("balVentas").textContent = money(ventasTotal);
+  document.getElementById("balCosto").textContent = money(costoTotal);
+  document.getElementById("balGanancia").textContent = money(ganancia);
+  document.getElementById("balEfectivo").textContent = money(balanceTotal);
+}
+
+balanceMonth.addEventListener("change", calcularBalance);
+
+// ===== TABS ADMIN =====
+tabs.forEach((tab) => {
+  tab.onclick = () => {
+    tabs.forEach((t) => t.classList.remove("active"));
+    tab.classList.add("active");
+    const target = tab.dataset.tab;
+
+    tabInventario.classList.add("hidden");
+    tabVenta.classList.add("hidden");
+    tabBalance.classList.add("hidden");
+
+    if (target === "inventario") tabInventario.classList.remove("hidden");
+    if (target === "venta") tabVenta.classList.remove("hidden");
+    if (target === "balance") tabBalance.classList.remove("hidden");
+  };
+});
+
+// ===== LOGIN =====
 btnAdmin.onclick = () => {
   if (adminLogueado) {
     adminPanel.classList.toggle("hidden");
@@ -372,11 +560,7 @@ btnLogin.onclick = async () => {
     return;
   }
 
-  const { error } = await supabaseClient.auth.signInWithPassword({
-    email,
-    password,
-  });
-
+  const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
   if (error) {
     loginError.textContent = error.message;
     loginError.classList.remove("hidden");
@@ -388,6 +572,8 @@ btnLogin.onclick = async () => {
   adminPanel.classList.remove("hidden");
   btnAdmin.textContent = "🔓";
   renderCrud();
+  await cargarVentas();
+  inicializarMesActual();
   calcularBalance();
 };
 
@@ -395,19 +581,15 @@ btnLogout.onclick = async () => {
   await supabaseClient.auth.signOut();
   adminLogueado = false;
   adminPanel.classList.add("hidden");
-  balanceSection.classList.add("hidden");
   btnAdmin.textContent = "🔒";
 };
 
-btnVerBalance.onclick = () => {
-  balanceSection.classList.toggle("hidden");
-};
-
+// ===== MODAL PRODUCTO EVENTOS =====
 btnNuevoProducto.onclick = () => abrirModalProducto();
 btnGuardarProducto.onclick = guardarProducto;
 btnCancelarProducto.onclick = () => productModal.classList.add("hidden");
 
-// ===== EVENTOS FILTROS =====
+// ===== FILTROS CATÁLOGO =====
 searchInput.addEventListener("input", (e) => {
   textoBusqueda = e.target.value;
   renderCatalogo();
@@ -426,7 +608,12 @@ async function init() {
     adminPanel.classList.remove("hidden");
     btnAdmin.textContent = "🔓";
   }
+  inicializarMesActual();
   await cargarProductos();
+  if (adminLogueado) {
+    await cargarVentas();
+    calcularBalance();
+  }
 }
 
 init();

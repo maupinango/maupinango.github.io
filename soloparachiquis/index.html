@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Solo para Chiquis | Catálogo</title>
   <link rel="stylesheet" href="styles.css" />
-  <!-- Supabase JS -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -14,7 +13,6 @@
       <div class="logo">SPC</div>
       <h1>Solo para Chiquis</h1>
     </div>
-
     <div class="top-actions">
       <div class="search-box">
         <span>🔍</span>
@@ -26,9 +24,8 @@
 
   <main class="container">
     <!-- Filtros de categoría -->
-    <section class="filters-row">
+    <section class="filters-row" id="catalogFilters">
       <div class="chips" id="categoryChips"></div>
-
       <div class="sort-group">
         <select id="sortSelect" class="select">
           <option value="alfabetico">Alfabéticamente</option>
@@ -43,15 +40,73 @@
     <section id="adminPanel" class="admin-panel hidden">
       <div class="admin-header">
         <h2>Administración</h2>
-        <div>
-          <button class="btn primary" id="btnNuevoProducto">+ Nuevo producto</button>
-          <button class="btn" id="btnVerBalance">Ver balance</button>
+        <div class="admin-tabs">
+          <button class="btn tab active" data-tab="inventario">Inventario</button>
+          <button class="btn tab" data-tab="venta">Venta</button>
+          <button class="btn tab" data-tab="balance">Balance</button>
           <button class="btn danger" id="btnLogout">Salir</button>
         </div>
       </div>
 
-      <!-- Balance -->
-      <div id="balanceSection" class="balance hidden">
+      <!-- TAB INVENTARIO -->
+      <div id="tabInventario" class="tab-content">
+        <div class="admin-subheader">
+          <button class="btn primary" id="btnNuevoProducto">+ Nuevo producto</button>
+        </div>
+        <div class="crud-table-wrap">
+          <table class="crud-table">
+            <thead>
+              <tr>
+                <th>Imagen</th>
+                <th>Nombre</th>
+                <th>Categoría</th>
+                <th>Cant.</th>
+                <th>Costo</th>
+                <th>Precio</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="crudBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB VENTA -->
+      <div id="tabVenta" class="tab-content hidden">
+        <div class="venta-grid">
+          <!-- Buscador + resultados -->
+          <div class="venta-buscador">
+            <label class="label">Buscar producto</label>
+            <input type="text" id="ventaSearch" placeholder="Escribe el nombre del producto..." autocomplete="off" />
+            <div id="ventaSuggestions" class="suggestions"></div>
+
+            <h4 class="venta-subtitle">Ventas recientes</h4>
+            <div id="ventasRecientes" class="ventas-recientes"></div>
+          </div>
+
+          <!-- Carrito / confirmación -->
+          <div class="venta-carrito">
+            <h4 class="venta-subtitle">Detalle de la venta</h4>
+            <div id="ventaCarrito" class="carrito-list"></div>
+
+            <div class="venta-totales">
+              <div class="balance-row"><span>Total venta</span><strong>$<span id="ventaTotal">0,00</span></strong></div>
+              <div class="balance-row muted"><span>Ganancia estimada</span><strong>$<span id="ventaGanancia">0,00</span></strong></div>
+            </div>
+
+            <button class="btn primary full" id="btnConfirmarVenta" disabled>Confirmar venta</button>
+            <p id="ventaMsg" class="muted"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB BALANCE -->
+      <div id="tabBalance" class="tab-content hidden">
+        <div class="balance-header">
+          <label>Mes:</label>
+          <input type="month" id="balanceMonth" class="select" />
+        </div>
+
         <div class="balance-top">
           <div>
             <p class="balance-label">Ingresos</p>
@@ -66,6 +121,7 @@
             <p class="balance-amount green">$<span id="balTotal">0,00</span></p>
           </div>
         </div>
+
         <div class="balance-detail">
           <h3>Ganancia</h3>
           <p class="muted">Se calcula restando de tus ventas el costo que tienes registrado en los productos.</p>
@@ -74,32 +130,15 @@
           <hr />
           <div class="balance-row total"><span>Ganancia estimada</span><strong>$<span id="balGanancia">0,00</span></strong></div>
         </div>
+
         <div class="balance-method"><span>Efectivo</span><strong>$<span id="balEfectivo">0,00</span></strong></div>
         <div class="balance-method"><span>Tarjeta</span><strong>$0</strong></div>
         <div class="balance-method"><span>Transferencia bancaria</span><strong>$0</strong></div>
       </div>
-
-      <!-- Tabla CRUD -->
-      <div class="crud-table-wrap">
-        <table class="crud-table">
-          <thead>
-            <tr>
-              <th>Imagen</th>
-              <th>Nombre</th>
-              <th>Categoría</th>
-              <th>Cant.</th>
-              <th>Costo</th>
-              <th>Precio</th>
-              <th>Acciones</th>
-            </tr>
-          </thead>
-          <tbody id="crudBody"></tbody>
-        </table>
-      </div>
     </section>
 
     <!-- Catálogo -->
-    <section>
+    <section id="catalogSection">
       <div id="catalogGrid" class="catalog-grid"></div>
       <p id="emptyMsg" class="empty hidden">No hay productos disponibles con estos filtros.</p>
     </section>

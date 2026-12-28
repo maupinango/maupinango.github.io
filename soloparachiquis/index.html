@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Solo para Chiquis | Catálogo</title>
+  <link rel="stylesheet" href="styles.css" />
+  <!-- Supabase JS -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">SPC</div>
+      <h1>Solo para Chiquis</h1>
+    </div>
+
+    <div class="top-actions">
+      <div class="search-box">
+        <span>🔍</span>
+        <input type="search" id="searchInput" placeholder="Buscar producto" />
+      </div>
+      <button class="icon-btn" id="btnAdmin" title="Admin">🔒</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Filtros de categoría -->
+    <section class="filters-row">
+      <div class="chips" id="categoryChips"></div>
+
+      <div class="sort-group">
+        <select id="sortSelect" class="select">
+          <option value="alfabetico">Alfabéticamente</option>
+          <option value="menor">Precio de menor a mayor</option>
+          <option value="mayor">Precio de mayor a menor</option>
+          <option value="nuevos">Más nuevos</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Panel admin -->
+    <section id="adminPanel" class="admin-panel hidden">
+      <div class="admin-header">
+        <h2>Administración</h2>
+        <div>
+          <button class="btn primary" id="btnNuevoProducto">+ Nuevo producto</button>
+          <button class="btn" id="btnVerBalance">Ver balance</button>
+          <button class="btn danger" id="btnLogout">Salir</button>
+        </div>
+      </div>
+
+      <!-- Balance -->
+      <div id="balanceSection" class="balance hidden">
+        <div class="balance-top">
+          <div>
+            <p class="balance-label">Ingresos</p>
+            <p class="balance-amount">$<span id="balIngresos">0,00</span></p>
+          </div>
+          <div>
+            <p class="balance-label">Egresos</p>
+            <p class="balance-amount">-$<span id="balEgresos">0</span></p>
+          </div>
+          <div>
+            <p class="balance-label">Balance</p>
+            <p class="balance-amount green">$<span id="balTotal">0,00</span></p>
+          </div>
+        </div>
+        <div class="balance-detail">
+          <h3>Ganancia</h3>
+          <p class="muted">Se calcula restando de tus ventas el costo que tienes registrado en los productos.</p>
+          <div class="balance-row"><span>Ventas</span><strong>$<span id="balVentas">0,00</span></strong></div>
+          <div class="balance-row red"><span>Costo de productos que vendiste</span><strong>-$<span id="balCosto">0,00</span></strong></div>
+          <hr />
+          <div class="balance-row total"><span>Ganancia estimada</span><strong>$<span id="balGanancia">0,00</span></strong></div>
+        </div>
+        <div class="balance-method"><span>Efectivo</span><strong>$<span id="balEfectivo">0,00</span></strong></div>
+        <div class="balance-method"><span>Tarjeta</span><strong>$0</strong></div>
+        <div class="balance-method"><span>Transferencia bancaria</span><strong>$0</strong></div>
+      </div>
+
+      <!-- Tabla CRUD -->
+      <div class="crud-table-wrap">
+        <table class="crud-table">
+          <thead>
+            <tr>
+              <th>Imagen</th>
+              <th>Nombre</th>
+              <th>Categoría</th>
+              <th>Cant.</th>
+              <th>Costo</th>
+              <th>Precio</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="crudBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Catálogo -->
+    <section>
+      <div id="catalogGrid" class="catalog-grid"></div>
+      <p id="emptyMsg" class="empty hidden">No hay productos disponibles con estos filtros.</p>
+    </section>
+  </main>
+
+  <!-- Modal Login -->
+  <div id="loginModal" class="modal hidden">
+    <div class="modal-content">
+      <h3>Acceso administrador</h3>
+      <p class="muted">Ingresa con tu correo y contraseña de Supabase.</p>
+      <input type="email" id="loginEmail" placeholder="Correo" />
+      <input type="password" id="loginPass" placeholder="Contraseña" />
+      <div class="modal-actions">
+        <button class="btn primary" id="btnLogin">Ingresar</button>
+        <button class="btn" id="btnCloseLogin">Cancelar</button>
+      </div>
+      <p id="loginError" class="error hidden"></p>
+    </div>
+  </div>
+
+  <!-- Modal Producto -->
+  <div id="productModal" class="modal hidden">
+    <div class="modal-content">
+      <h3 id="modalTitle">Nuevo producto</h3>
+      <input type="hidden" id="prodId" />
+      <label>Nombre</label>
+      <input type="text" id="prodNombre" />
+      <label>Categoría</label>
+      <select id="prodCategoria">
+        <option value="Talla 2">Talla 2</option>
+        <option value="Talla 4">Talla 4</option>
+        <option value="Talla 6">Talla 6</option>
+        <option value="Talla 8">Talla 8</option>
+        <option value="Talla 10">Talla 10</option>
+        <option value="Talla 12">Talla 12</option>
+        <option value="Talla 14">Talla 14</option>
+        <option value="Talla 16">Talla 16</option>
+        <option value="Talla SS">Talla SS</option>
+        <option value="Gorras">Gorras</option>
+        <option value="Accesorios/Juegos">Accesorios/Juegos</option>
+      </select>
+      <label>Cantidad</label>
+      <input type="number" id="prodCantidad" min="0" />
+      <label>Costo unitario</label>
+      <input type="number" id="prodCosto" step="0.01" />
+      <label>Precio unitario</label>
+      <input type="number" id="prodPrecio" step="0.01" />
+      <label>URL de imagen</label>
+      <input type="text" id="prodImagen" placeholder="https://..." />
+      <div class="modal-actions">
+        <button class="btn primary" id="btnGuardarProducto">Guardar</button>
+        <button class="btn" id="btnCancelarProducto">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

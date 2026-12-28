@@ -292,11 +292,13 @@ async function eliminarProducto(id) {
   await cargarProductos();
 }
 
-// ===== NUEVA VENTA =====
 ventaSearch.addEventListener("input", () => {
   const q = ventaSearch.value.trim().toLowerCase();
   ventaSuggestions.innerHTML = "";
-  if (!q) { ventaSuggestions.classList.add("hidden"); return; }
+  if (!q) {
+    ventaSuggestions.classList.add("hidden");
+    return;
+  }
 
   const matches = todosProductos
     .filter((p) => p.cantidad > 0 && p.nombre.toLowerCase().includes(q))
@@ -311,8 +313,26 @@ ventaSearch.addEventListener("input", () => {
     matches.forEach((p) => {
       const div = document.createElement("div");
       div.className = "suggestion-item";
-      div.innerHTML = `<span>${p.nombre} <small>(${p.categoria})</small></span>
-                       <span><strong>$${money(p.precio_unitario)}</strong> <small>Stock: ${p.cantidad}</small></span>`;
+
+      const img = document.createElement("img");
+      img.className = "suggestion-img";
+      setImage(img, p.imagen_url);
+
+      const info = document.createElement("div");
+      info.className = "suggestion-info";
+      info.innerHTML = `
+        <span class="nombre">${p.nombre}</span>
+        <small>${p.categoria}</small>
+      `;
+
+      const right = document.createElement("div");
+      right.className = "suggestion-right";
+      right.innerHTML = `
+        <strong>$${money(p.precio_unitario)}</strong>
+        <small>Stock: ${p.cantidad}</small>
+      `;
+
+      div.append(img, info, right);
       div.onclick = () => agregarAlCarrito(p);
       ventaSuggestions.appendChild(div);
     });
@@ -538,14 +558,18 @@ tabs.forEach((tab) => {
   };
 });
 
-// ===== LOGIN =====
-btnAdmin.onclick = () => {
+// ===== LOGIN OCULTO (solo por URL ?admin=1) =====
+function abrirLogin() {
   if (adminLogueado) {
     adminPanel.classList.toggle("hidden");
   } else {
     loginModal.classList.remove("hidden");
   }
-};
+}
+
+if (new URLSearchParams(window.location.search).get("admin") === "1") {
+  abrirLogin();
+}
 
 btnCloseLogin.onclick = () => loginModal.classList.add("hidden");
 
@@ -570,7 +594,6 @@ btnLogin.onclick = async () => {
   adminLogueado = true;
   loginModal.classList.add("hidden");
   adminPanel.classList.remove("hidden");
-  btnAdmin.textContent = "🔓";
   renderCrud();
   await cargarVentas();
   inicializarMesActual();
@@ -581,7 +604,7 @@ btnLogout.onclick = async () => {
   await supabaseClient.auth.signOut();
   adminLogueado = false;
   adminPanel.classList.add("hidden");
-  btnAdmin.textContent = "🔒";
+  balanceSection?.classList.add("hidden");
 };
 
 // ===== MODAL PRODUCTO EVENTOS =====
@@ -606,7 +629,6 @@ async function init() {
   if (data?.session) {
     adminLogueado = true;
     adminPanel.classList.remove("hidden");
-    btnAdmin.textContent = "🔓";
   }
   inicializarMesActual();
   await cargarProductos();

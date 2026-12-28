@@ -62,33 +62,17 @@ function setImage(imgEl, url) {
 async function cargarProductos() {
   const { data, error } = await supabaseClient
     .from("productos")
-    .select("*");
+    .select("*")
+    .order("nombre", { ascending: true });
 
   if (error) {
-    console.error("Error cargando productos:", error.message);
-    // Fallback de demostración si no hay conexión configurada
-    todosProductos = [
-      {
-        id: 1,
-        nombre: "C Among us 4",
-        categoria: "Talla 4",
-        cantidad: 1,
-        costo_unitario: 9,
-        precio_unitario: 23,
-        imagen_url: DEFAULT_IMAGE,
-      },
-      {
-        id: 2,
-        nombre: "F Sonic 4",
-        categoria: "Talla 4",
-        cantidad: 2,
-        costo_unitario: 6.25,
-        precio_unitario: 15,
-        imagen_url: DEFAULT_IMAGE,
-      },
-    ];
+    console.error("Error cargando productos:", error);
+    // Si falla, muestra mensaje en pantalla en vez de productos falsos
+    alert("Error cargando productos: " + error.message);
+    todosProductos = [];
   } else {
     todosProductos = data || [];
+    console.log("Productos cargados:", todosProductos.length);
   }
 
   construirChips();
@@ -99,18 +83,36 @@ async function cargarProductos() {
 
 // ===== CATÁLOGO =====
 function getCategorias() {
-  const cats = [...new Set(todosProductos.map((p) => p.categoria))].filter(Boolean);
-  return ["Todos", ...cats.sort()];
+  // Categorías fijas que coinciden con tu Excel + las que existan en BD
+  const base = [
+    "Accesorios/Juegos",
+    "Gorras",
+    "Talla 10",
+    "Talla 12",
+    "Talla 16",
+    "Talla 2",
+    "Talla 4",
+    "Talla 6",
+    "Talla 8",
+    "Talla SS",
+  ];
+  const deBD = [...new Set(todosProductos.map((p) => p.categoria))].filter(Boolean);
+  const todas = [...new Set([...base, ...deBD])];
+  // Orden alfabético, dejando "Ver todos" aparte
+  return ["Ver todos", ...todas.sort((a, b) => a.localeCompare(b))];
 }
 
 function construirChips() {
   categoryChips.innerHTML = "";
   getCategorias().forEach((cat) => {
     const btn = document.createElement("button");
-    btn.className = "chip" + (cat === categoriaActual ? " active" : "");
+    const activa =
+      (cat === "Ver todos" && categoriaActual === "Todos") ||
+      cat === categoriaActual;
+    btn.className = "chip" + (activa ? " active" : "");
     btn.textContent = cat;
     btn.onclick = () => {
-      categoriaActual = cat;
+      categoriaActual = cat === "Ver todos" ? "Todos" : cat;
       construirChips();
       renderCatalogo();
     };

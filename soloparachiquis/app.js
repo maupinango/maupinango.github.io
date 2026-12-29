@@ -682,7 +682,7 @@ function renderPrecios() {
     const tdPrecio = document.createElement("td");
     const inPrecio = document.createElement("input");
     inPrecio.type = "number";
-    inPrecio.step = "0.01";
+    inPrecio.step = "1";
     inPrecio.value = precio;
     tdPrecio.appendChild(inPrecio);
 

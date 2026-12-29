@@ -40,6 +40,9 @@ body{
   display:grid;place-items:center;
   font-weight:700;font-size:12px;*/
   background-image: url('images/logo.png');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 .brand h1{font-size:18px;margin:0}
 .top-actions{display:flex;align-items:center;gap:10px}

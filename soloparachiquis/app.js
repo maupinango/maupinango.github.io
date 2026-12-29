@@ -48,6 +48,12 @@ const prodImagen = document.getElementById("prodImagen");
 const btnGuardarProducto = document.getElementById("btnGuardarProducto");
 const btnCancelarProducto = document.getElementById("btnCancelarProducto");
 
+const tabPrecios = document.getElementById("tabPrecios");
+const preciosBody = document.getElementById("preciosBody");
+const preciosSearch = document.getElementById("preciosSearch");
+const btnGuardarPrecios = document.getElementById("btnGuardarPrecios");
+let cambiosPrecios = new Map();  // Guarda cambios pendientes: Map(id => { precio_unitario, costo_unitario, cantidad })
+
 // Tabs admin
 const tabs = document.querySelectorAll(".btn.tab");
 const tabInventario = document.getElementById("tabInventario");
@@ -546,10 +552,15 @@ tabs.forEach((tab) => {
     tabInventario.classList.add("hidden");
     tabVenta.classList.add("hidden");
     tabBalance.classList.add("hidden");
+    tabPrecios.classList.add("hidden");
 
     if (target === "inventario") tabInventario.classList.remove("hidden");
     if (target === "venta") tabVenta.classList.remove("hidden");
     if (target === "balance") tabBalance.classList.remove("hidden");
+    if (target === "precios") {
+      tabPrecios.classList.remove("hidden");
+      renderPrecios();
+    }
   };
 });
 
@@ -587,6 +598,8 @@ btnLogin.onclick = async () => {
   }
 
   adminLogueado = true;
+  cambiosPrecios.clear();
+
   loginModal.classList.add("hidden");
   adminPanel.classList.remove("hidden");
   renderCrud();
@@ -598,6 +611,7 @@ btnLogin.onclick = async () => {
 btnLogout.onclick = async () => {
   await supabaseClient.auth.signOut();
   adminLogueado = false;
+  cambiosPrecios.clear();
   adminPanel.classList.add("hidden");
   balanceSection?.classList.add("hidden");
 };
@@ -617,6 +631,168 @@ sortSelect.addEventListener("change", (e) => {
   ordenActual = e.target.value;
   renderCatalogo();
 });
+
+// ===== ACTUALIZADO DE PRECIOS ====
+
+// ===== ACTUALIZAR PRECIOS (MASIVO) =====
+function renderPrecios() {
+  if (!adminLogueado) return;
+
+  const q = (preciosSearch?.value || "").trim().toLowerCase();
+  let list = todosProductos.slice().sort((a, b) => a.nombre.localeCompare(b.nombre));
+
+  if (q) {
+    list = list.filter((p) => p.nombre.toLowerCase().includes(q));
+  }
+
+  preciosBody.innerHTML = "";
+
+  list.forEach((p) => {
+    const pendiente = cambiosPrecios.get(p.id) || {};
+    const precio = (pendiente.precio_unitario ?? Number(p.precio_unitario)) || 0;
+    const costo = (pendiente.costo_unitario ?? Number(p.costo_unitario)) || 0;
+    const cantidad = (pendiente.cantidad ?? Number(p.cantidad)) || 0;
+
+    const tr = document.createElement("tr");
+    if (cambiosPrecios.has(p.id)) tr.classList.add("modified");
+
+    // Producto
+    const tdProd = document.createElement("td");
+    const wrap = document.createElement("div");
+    wrap.className = "precio-prod";
+
+    const img = document.createElement("img");
+    setImage(img, p.imagen_url);
+
+    const span = document.createElement("span");
+    span.textContent = p.nombre;
+
+    wrap.append(img, span);
+
+    if (cantidad > 0 && cantidad <= 3) {
+      const badge = document.createElement("span");
+      badge.className = "badge-bajas";
+      badge.textContent = "⚠ Unidades bajas";
+      wrap.appendChild(badge);
+    }
+
+    tdProd.appendChild(wrap);
+
+    // Inputs
+    const tdPrecio = document.createElement("td");
+    const inPrecio = document.createElement("input");
+    inPrecio.type = "number";
+    inPrecio.step = "0.01";
+    inPrecio.value = precio;
+    tdPrecio.appendChild(inPrecio);
+
+    const tdCosto = document.createElement("td");
+    const inCosto = document.createElement("input");
+    inCosto.type = "number";
+    inCosto.step = "0.01";
+    inCosto.value = costo;
+    tdCosto.appendChild(inCosto);
+
+    const tdCant = document.createElement("td");
+    const inCant = document.createElement("input");
+    inCant.type = "number";
+    inCant.step = "1";
+    inCant.min = "0";
+    inCant.value = cantidad;
+    tdCant.appendChild(inCant);
+
+    // Ganancia y %
+    const tdGanancia = document.createElement("td");
+    tdGanancia.className = "ganancia-cell";
+
+    const tdPct = document.createElement("td");
+
+    const actualizarCalculo = () => {
+      const pr = Number(inPrecio.value) || 0;
+      const co = Number(inCosto.value) || 0;
+      const cant = Number(inCant.value) || 0;
+
+      const ganancia = pr - co;
+      const pct = pr > 0 ? Math.round((ganancia / pr) * 100) : 0;
+
+      tdGanancia.textContent = `$${money(ganancia)}`;
+      tdPct.innerHTML = `<span class="pct-badge">${pct}%</span>`;
+    };
+    actualizarCalculo();
+
+    const registrarCambio = () => {
+      const pr = Number(inPrecio.value) || 0;
+      const co = Number(inCosto.value) || 0;
+      const cant = Number(inCant.value) || 0;
+
+      const cambioPrecio = pr !== Number(p.precio_unitario);
+      const cambioCosto = co !== Number(p.costo_unitario);
+      const cambioCant = cant !== Number(p.cantidad);
+
+      if (cambioPrecio || cambioCosto || cambioCant) {
+        cambiosPrecios.set(p.id, {
+          precio_unitario: pr,
+          costo_unitario: co,
+          cantidad: cant,
+        });
+        tr.classList.add("modified");
+      } else {
+        cambiosPrecios.delete(p.id);
+        tr.classList.remove("modified");
+      }
+      btnGuardarPrecios.disabled = cambiosPrecios.size === 0;
+      actualizarCalculo();
+    };
+
+    inPrecio.addEventListener("input", registrarCambio);
+    inCosto.addEventListener("input", registrarCambio);
+    inCant.addEventListener("input", registrarCambio);
+
+    tr.append(tdProd, tdPrecio, tdCosto, tdCant, tdGanancia, tdPct);
+    preciosBody.appendChild(tr);
+  });
+
+  btnGuardarPrecios.disabled = cambiosPrecios.size === 0;
+}
+
+async function guardarCambiosPrecios() {
+  if (cambiosPrecios.size === 0) return;
+
+  btnGuardarPrecios.disabled = true;
+  btnGuardarPrecios.textContent = "Guardando...";
+
+  let errores = 0;
+
+  for (const [id, valores] of cambiosPrecios.entries()) {
+    const { error } = await supabaseClient
+      .from("productos")
+      .update(valores)
+      .eq("id", id);
+
+    if (error) {
+      console.error("Error actualizando producto", id, error);
+      errores++;
+    }
+  }
+
+  cambiosPrecios.clear();
+  btnGuardarPrecios.textContent = "Guardar todo";
+  btnGuardarPrecios.disabled = true;
+
+  await cargarProductos();
+  renderPrecios();
+
+  if (errores > 0) {
+    alert(`Se actualizaron la mayoría, pero hubo ${errores} errores.`);
+  }
+}
+
+if (preciosSearch) {
+  preciosSearch.addEventListener("input", renderPrecios);
+}
+if (btnGuardarPrecios) {
+  btnGuardarPrecios.addEventListener("click", guardarCambiosPrecios);
+}
 
 // ===== INICIO =====
 async function init() {

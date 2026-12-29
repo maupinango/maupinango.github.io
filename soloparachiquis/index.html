@@ -43,6 +43,7 @@
           <button class="btn tab active" data-tab="inventario">Inventario</button>
           <button class="btn tab" data-tab="venta">Venta</button>
           <button class="btn tab" data-tab="balance">Balance</button>
+          <button class="btn tab" data-tab="precios">Actualizar precios</button>
           <button class="btn danger" id="btnLogout">Salir</button>
         </div>
       </div>
@@ -134,6 +135,34 @@
         <div class="balance-method"><span>Tarjeta</span><strong>$0</strong></div>
         <div class="balance-method"><span>Transferencia bancaria</span><strong>$0</strong></div>
       </div>
+
+      <!-- TAB ACTUALIZAR PRECIOS -->
+      <div id="tabPrecios" class="tab-content hidden">
+        <div class="precios-header">
+          <div class="search-box" style="max-width:300px;">
+            <span>🔍</span>
+            <input type="search" id="preciosSearch" placeholder="Filtrar productos..." />
+          </div>
+          <button class="btn primary" id="btnGuardarPrecios" disabled>Guardar todo</button>
+        </div>
+
+        <div class="precios-table-wrap">
+          <table class="precios-table">
+            <thead>
+              <tr>
+                <th>Producto</th>
+                <th>Precio</th>
+                <th>Costo</th>
+                <th>Cantidad disponible</th>
+                <th>Ganancia</th>
+                <th>%</th>
+              </tr>
+            </thead>
+            <tbody id="preciosBody"></tbody>
+          </table>
+        </div>
+      </div>
+
     </section>
 
     <!-- Catálogo -->

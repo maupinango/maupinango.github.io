@@ -196,7 +196,7 @@ function renderCatalogo() {
 
     const price = document.createElement("span");
     price.className = "price";
-    price.textContent = `$${money(Math.round(p.precio_unitario))}`;
+    price.textContent = `$${Math.round(p.precio_unitario)}`;
 
     footer.append(price);
     body.append(title, footer);

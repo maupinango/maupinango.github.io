@@ -35,10 +35,11 @@ body{
 }
 .brand{display:flex;align-items:center;gap:10px}
 .logo{
-  width:38px;height:38px;border-radius:50%;
+  /*width:38px;height:38px;border-radius:50%;
   background:var(--yellow);
   display:grid;place-items:center;
-  font-weight:700;font-size:12px;
+  font-weight:700;font-size:12px;*/
+  background-image: url('images/logo.png');
 }
 .brand h1{font-size:18px;margin:0}
 .top-actions{display:flex;align-items:center;gap:10px}

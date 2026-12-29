@@ -192,12 +192,7 @@ function renderCatalogo() {
     price.className = "price";
     price.textContent = `$${money(p.precio_unitario)}`;
 
-    const add = document.createElement("button");
-    add.className = "add-btn";
-    add.textContent = "+";
-    add.onclick = () => alert(`Producto: ${p.nombre}\nPrecio: $${money(p.precio_unitario)}\nCategoría: ${p.categoria}`);
-
-    footer.append(price, add);
+    footer.append(price);
     body.append(title, footer);
     card.append(img, body);
     catalogGrid.appendChild(card);
